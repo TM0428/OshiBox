@@ -1,0 +1,63 @@
+package com.tm428.oshibox.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import com.tm428.oshibox.data.db.entity.ItemEntity
+import com.tm428.oshibox.data.db.entity.ItemTagCrossRef
+import com.tm428.oshibox.data.db.entity.ItemWithDetails
+import com.tm428.oshibox.model.Category
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ItemDao {
+
+    /**
+     * ホーム一覧のメインクエリ。
+     * 検索語はタイトルとタグ名の部分一致（日本語対応のためFTSではなくLIKE）。
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM items WHERE status = 'OWNED'
+          AND (:category IS NULL OR category = :category)
+          AND (:tagId IS NULL OR id IN (SELECT itemId FROM item_tags WHERE tagId = :tagId))
+          AND (:query = '' OR title LIKE '%' || :query || '%'
+               OR id IN (SELECT it.itemId FROM item_tags it
+                         JOIN tags t ON t.id = it.tagId
+                         WHERE t.name LIKE '%' || :query || '%'))
+        ORDER BY createdAt DESC
+        """
+    )
+    fun observeItems(query: String, category: Category?, tagId: Long?): Flow<List<ItemWithDetails>>
+
+    @Transaction
+    @Query("SELECT * FROM items WHERE id = :id")
+    fun observeItem(id: Long): Flow<ItemWithDetails?>
+
+    @Transaction
+    @Query("SELECT * FROM items WHERE id = :id")
+    suspend fun getItem(id: Long): ItemWithDetails?
+
+    /** スキャン時の所持判定ホットパス */
+    @Transaction
+    @Query("SELECT * FROM items WHERE isbn = :isbn AND status = 'OWNED' ORDER BY createdAt LIMIT 1")
+    suspend fun findOwnedByIsbn(isbn: String): ItemWithDetails?
+
+    @Insert
+    suspend fun insert(item: ItemEntity): Long
+
+    @Update
+    suspend fun update(item: ItemEntity)
+
+    @Query("DELETE FROM items WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Insert
+    suspend fun insertTagRefs(refs: List<ItemTagCrossRef>)
+
+    @Query("DELETE FROM item_tags WHERE itemId = :itemId")
+    suspend fun deleteTagRefs(itemId: Long)
+}

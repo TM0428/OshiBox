@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 開いた箱 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,58 L74,58 L74,79 Q74,83 70,83 L38,83 Q34,83 34,79 Z" />
+    <!-- 箱のフラップ（左右） -->
+    <path
+        android:fillColor="#F8BBD0"
+        android:pathData="M34,58 L26,49 L40,51 Z" />
+    <path
+        android:fillColor="#F8BBD0"
+        android:pathData="M74,58 L82,49 L68,51 Z" />
+    <!-- 箱から覗くハート -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,54 C54,54 41,46.5 41,39 C41,34 45,31.2 49,32.3 C51.6,33 53,35 54,37.2 C55,35 56.4,33 59,32.3 C63,31.2 67,34 67,39 C67,46.5 54,54 54,54 Z" />
+    <!-- 箱の口の影 -->
+    <path
+        android:fillColor="#C2185B"
+        android:pathData="M34,58 L74,58 L74,61 L34,61 Z" />
+</vector>

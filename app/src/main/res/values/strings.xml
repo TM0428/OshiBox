@@ -1,0 +1,92 @@
+<resources>
+    <string name="app_name">OshiBox</string>
+
+    <!-- カテゴリ -->
+    <string name="category_doujinshi">同人誌</string>
+    <string name="category_book">商業書籍</string>
+    <string name="category_goods">グッズ</string>
+
+    <!-- グッズ種別 -->
+    <string name="goods_acrylic_stand">アクリルスタンド</string>
+    <string name="goods_can_badge">缶バッジ</string>
+    <string name="goods_keyholder">キーホルダー</string>
+    <string name="goods_plush">ぬいぐるみ</string>
+    <string name="goods_tapestry">タペストリー</string>
+    <string name="goods_card">カード</string>
+    <string name="goods_figure">フィギュア</string>
+    <string name="goods_other">その他</string>
+
+    <!-- タグ種別 -->
+    <string name="tag_type_oshi">推し</string>
+    <string name="tag_type_series">作品</string>
+    <string name="tag_type_circle">サークル・作者</string>
+
+    <!-- ホーム -->
+    <string name="home_empty">まだアイテムがありません</string>
+    <string name="home_empty_hint">右下の「＋」から登録できます</string>
+    <string name="home_add">アイテムを追加</string>
+    <string name="home_scan">バーコードスキャン</string>
+    <string name="home_search_placeholder">タイトル・タグで検索</string>
+    <string name="home_search_clear">検索をクリア</string>
+    <string name="home_no_results">見つかりませんでした</string>
+    <string name="filter_all">すべて</string>
+    <string name="filter_by_tag">タグで絞り込み</string>
+    <string name="filter_no_tags">タグ付きのアイテムがまだありません</string>
+    <string name="filter_tag_clear">絞り込みを解除</string>
+
+    <!-- 登録・編集 -->
+    <string name="edit_title_add">アイテムを追加</string>
+    <string name="edit_title_edit">アイテムを編集</string>
+    <string name="edit_save">保存</string>
+    <string name="edit_back">戻る</string>
+    <string name="edit_field_title">タイトル</string>
+    <string name="edit_title_required">タイトルを入力してください</string>
+    <string name="edit_field_category">カテゴリ</string>
+    <string name="edit_field_goods_type">グッズ種別</string>
+    <string name="edit_field_isbn">ISBN</string>
+    <string name="edit_field_purchase_date">購入日</string>
+    <string name="edit_field_price">価格（円）</string>
+    <string name="edit_field_event">購入イベント・店舗</string>
+    <string name="edit_field_memo">メモ</string>
+    <string name="edit_photos">写真</string>
+    <string name="edit_add_photo_camera">カメラで撮影</string>
+    <string name="edit_add_photo_gallery">ギャラリーから選択</string>
+    <string name="edit_remove_photo">写真を削除</string>
+    <string name="edit_tag_input_placeholder">入力してEnterで追加</string>
+    <string name="edit_date_clear">クリア</string>
+    <string name="edit_date_ok">OK</string>
+    <string name="edit_date_cancel">キャンセル</string>
+
+    <!-- 詳細 -->
+    <string name="detail_edit">編集</string>
+    <string name="detail_delete">削除</string>
+    <string name="detail_delete_confirm_title">このアイテムを削除しますか？</string>
+    <string name="detail_delete_confirm_text">写真を含むすべての記録が削除されます。この操作は取り消せません。</string>
+    <string name="detail_delete_cancel">キャンセル</string>
+    <string name="detail_not_found">アイテムが見つかりません</string>
+    <string name="detail_section_purchase">購入情報</string>
+    <string name="detail_label_purchase_date">購入日</string>
+    <string name="detail_label_price">価格</string>
+    <string name="detail_label_event">イベント・店舗</string>
+    <string name="detail_label_isbn">ISBN</string>
+    <string name="detail_label_memo">メモ</string>
+
+    <!-- スキャン -->
+    <string name="scan_checking">確認中…</string>
+    <string name="scan_looking_up">書誌情報を取得中…</string>
+    <string name="scan_owned_title">所持済み</string>
+    <string name="scan_owned_text">この本はすでに登録されています</string>
+    <string name="scan_not_owned_title">未所持です</string>
+    <string name="scan_not_owned_text">この本はまだ登録されていません</string>
+    <string name="scan_not_book">書籍のバーコードではありません。上段（978/979で始まる）のバーコードを読み取ってください</string>
+    <string name="scan_failed_text">スキャナを起動できませんでした。Google Play開発者サービスが必要です</string>
+    <string name="scan_view_detail">詳細を見る</string>
+    <string name="scan_register">登録する</string>
+    <string name="scan_again">もう一度スキャン</string>
+    <string name="scan_close">閉じる</string>
+    <string name="scan_lookup_failed">書誌情報を取得できませんでした。手動で入力してください</string>
+
+    <!-- 書影 -->
+    <string name="edit_download_cover">表紙画像を取得</string>
+    <string name="edit_download_cover_failed">表紙画像を取得できませんでした</string>
+</resources>

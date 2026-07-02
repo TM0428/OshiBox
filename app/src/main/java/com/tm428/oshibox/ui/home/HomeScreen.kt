@@ -1,0 +1,308 @@
+package com.tm428.oshibox.ui.home
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tm428.oshibox.R
+import com.tm428.oshibox.data.db.entity.ItemWithDetails
+import com.tm428.oshibox.model.Category
+import com.tm428.oshibox.navigation.ItemEditRoute
+import com.tm428.oshibox.ui.components.EmptyState
+import com.tm428.oshibox.ui.components.ItemThumbnail
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    onItemClick: (Long) -> Unit,
+    onAddClick: () -> Unit,
+    onNavigateToEdit: (ItemEditRoute) -> Unit,
+    viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val searchInput by viewModel.searchInput.collectAsStateWithLifecycle()
+    val categoryFilter by viewModel.categoryFilter.collectAsStateWithLifecycle()
+    val tagFilter by viewModel.tagFilter.collectAsStateWithLifecycle()
+    val tagsByType by viewModel.tagsByType.collectAsStateWithLifecycle()
+    var showFilterSheet by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val lookupFailedMessage = stringResource(R.string.scan_lookup_failed)
+
+    val scanState = viewModel.scanState
+    LaunchedEffect(scanState) {
+        if (scanState is ScanUiState.ReadyToRegister) {
+            val metadata = scanState.metadata
+            viewModel.resetScan()
+            if (metadata == null) {
+                snackbarHostState.showSnackbar(lookupFailedMessage)
+                onNavigateToEdit(ItemEditRoute(isbn = scanState.isbn))
+            } else {
+                onNavigateToEdit(
+                    ItemEditRoute(
+                        isbn = metadata.isbn,
+                        title = metadata.title,
+                        authors = metadata.authors.joinToString(";").takeIf { it.isNotEmpty() },
+                        publisher = metadata.publisher,
+                        coverUrl = metadata.coverUrl,
+                    )
+                )
+            }
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    IconButton(onClick = viewModel::startScan) {
+                        Icon(
+                            imageVector = Icons.Default.QrCodeScanner,
+                            contentDescription = stringResource(R.string.home_scan),
+                        )
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onAddClick) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.home_add),
+                )
+            }
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .padding(innerPadding)
+                .fillMaxSize()
+        ) {
+            SearchBar(
+                value = searchInput,
+                onValueChange = viewModel::onSearchInputChange,
+            )
+            CategoryFilterRow(
+                selected = categoryFilter,
+                onSelect = viewModel::onCategoryFilterChange,
+                onFilterClick = { showFilterSheet = true },
+            )
+            tagFilter?.let { tag ->
+                InputChip(
+                    selected = true,
+                    onClick = { viewModel.onTagFilterChange(null) },
+                    label = { Text("${stringResource(tag.type.labelRes)}: ${tag.name}") },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.filter_tag_clear),
+                        )
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            when (val state = uiState) {
+                HomeUiState.Loading -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+                is HomeUiState.Content -> {
+                    if (state.items.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            val isFiltered =
+                                searchInput.isNotEmpty() || categoryFilter != null || tagFilter != null
+                            EmptyState(
+                                message = stringResource(
+                                    if (isFiltered) R.string.home_no_results
+                                    else R.string.home_empty
+                                ),
+                                hint = if (isFiltered) null else stringResource(R.string.home_empty_hint),
+                            )
+                        }
+                    } else {
+                        ItemGrid(items = state.items, onItemClick = onItemClick)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showFilterSheet) {
+        TagFilterSheet(
+            tagsByType = tagsByType,
+            selectedTag = tagFilter,
+            onSelect = viewModel::onTagFilterChange,
+            onDismiss = { showFilterSheet = false },
+        )
+    }
+
+    ScanResultDialog(
+        state = scanState,
+        onDismiss = viewModel::resetScan,
+        onScanAgain = viewModel::scanAgain,
+        onViewDetail = { itemId ->
+            viewModel.resetScan()
+            onItemClick(itemId)
+        },
+        onRegister = viewModel::registerScanned,
+    )
+}
+
+@Composable
+private fun SearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(stringResource(R.string.home_search_placeholder)) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            if (value.isNotEmpty()) {
+                IconButton(onClick = { onValueChange("") }) {
+                    Icon(
+                        imageVector = Icons.Default.Clear,
+                        contentDescription = stringResource(R.string.home_search_clear),
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+    )
+}
+
+@Composable
+private fun CategoryFilterRow(
+    selected: Category?,
+    onSelect: (Category?) -> Unit,
+    onFilterClick: () -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        FilterChip(
+            selected = selected == null,
+            onClick = { onSelect(null) },
+            label = { Text(stringResource(R.string.filter_all)) },
+        )
+        Category.entries.forEach { category ->
+            FilterChip(
+                selected = selected == category,
+                onClick = { onSelect(if (selected == category) null else category) },
+                label = { Text(stringResource(category.labelRes)) },
+            )
+        }
+        IconButton(onClick = onFilterClick) {
+            Icon(
+                imageVector = Icons.Default.FilterList,
+                contentDescription = stringResource(R.string.filter_by_tag),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ItemGrid(
+    items: List<ItemWithDetails>,
+    onItemClick: (Long) -> Unit,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 120.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 88.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        items(items, key = { it.item.id }) { item ->
+            ItemCard(item = item, onClick = { onItemClick(item.item.id) })
+        }
+    }
+}
+
+@Composable
+private fun ItemCard(
+    item: ItemWithDetails,
+    onClick: () -> Unit,
+) {
+    OutlinedCard(modifier = Modifier.clickable(onClick = onClick)) {
+        Column {
+            ItemThumbnail(
+                photo = item.thumbnail,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(3f / 4f),
+            )
+            Column(Modifier.padding(8.dp)) {
+                Text(
+                    text = item.item.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(item.item.category.labelRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
