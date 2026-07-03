@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -58,6 +59,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tm428.oshibox.R
 import com.tm428.oshibox.model.Category
 import com.tm428.oshibox.model.GoodsType
+import com.tm428.oshibox.model.ItemStatus
 import com.tm428.oshibox.model.TagType
 import java.io.File
 import java.time.Instant
@@ -217,6 +219,22 @@ fun ItemEditScreen(
                         Text(stringResource(category.labelRes))
                     }
                 }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.edit_field_wish))
+                Switch(
+                    checked = draft.status == ItemStatus.WISH,
+                    onCheckedChange = { checked ->
+                        viewModel.update {
+                            it.copy(status = if (checked) ItemStatus.WISH else ItemStatus.OWNED)
+                        }
+                    },
+                )
             }
 
             if (draft.category == Category.GOODS) {

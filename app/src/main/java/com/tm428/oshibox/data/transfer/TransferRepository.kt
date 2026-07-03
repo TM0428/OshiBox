@@ -62,7 +62,7 @@ class TransferRepository(
 
     private fun csvHeader(): String = listOf(
         "タイトル", "カテゴリ", "グッズ種別", "ISBN", "購入日", "価格",
-        "イベント・店舗", "推し", "作品", "サークル・作者", "メモ", "写真枚数", "登録日",
+        "イベント・店舗", "推し", "作品", "サークル・作者", "メモ", "写真枚数", "状態", "登録日",
     ).joinToString(",") { escapeCsv(it) }
 
     private fun csvRow(item: ItemWithDetails): String {
@@ -82,6 +82,7 @@ class TransferRepository(
             tagNames(TagType.CIRCLE),
             e.memo.orEmpty(),
             item.photos.size.toString(),
+            if (e.status == ItemStatus.WISH) "ウィッシュ" else "所持",
             Instant.ofEpochMilli(e.createdAt).atZone(ZoneId.systemDefault())
                 .toLocalDate().format(DATE_FORMAT),
         ).joinToString(",") { escapeCsv(it) }

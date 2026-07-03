@@ -47,6 +47,13 @@ class ItemDetailViewModel(
         }
     }
 
+    /** ウィッシュ→所持へ変更。Flowで画面は自動更新される */
+    fun markOwned() {
+        viewModelScope.launch {
+            repository.markOwned(route.itemId)
+        }
+    }
+
     companion object {
         val Factory = viewModelFactory {
             initializer {

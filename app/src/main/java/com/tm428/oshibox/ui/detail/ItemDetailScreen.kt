@@ -20,8 +20,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -48,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tm428.oshibox.R
 import com.tm428.oshibox.data.db.entity.ItemWithDetails
+import com.tm428.oshibox.model.ItemStatus
 import com.tm428.oshibox.model.TagType
 import com.tm428.oshibox.ui.components.EmptyState
 import com.tm428.oshibox.ui.components.ItemThumbnail
@@ -126,6 +129,7 @@ fun ItemDetailScreen(
             is DetailUiState.Content -> {
                 DetailContent(
                     item = state.item,
+                    onMarkOwned = viewModel::markOwned,
                     modifier = Modifier
                         .padding(innerPadding)
                         .fillMaxSize()
@@ -166,6 +170,7 @@ fun ItemDetailScreen(
 @Composable
 private fun DetailContent(
     item: ItemWithDetails,
+    onMarkOwned: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -181,6 +186,20 @@ private fun DetailContent(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (item.item.status == ItemStatus.WISH) {
+                    AssistChip(
+                        onClick = {},
+                        label = { Text(stringResource(R.string.detail_badge_wish)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Favorite,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                    )
+                }
                 AssistChip(
                     onClick = {},
                     label = { Text(stringResource(item.item.category.labelRes)) },
@@ -190,6 +209,15 @@ private fun DetailContent(
                         onClick = {},
                         label = { Text(stringResource(goodsType.labelRes)) },
                     )
+                }
+            }
+
+            if (item.item.status == ItemStatus.WISH) {
+                Button(
+                    onClick = onMarkOwned,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.detail_mark_owned))
                 }
             }
 

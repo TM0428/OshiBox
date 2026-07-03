@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,6 +34,8 @@ fun ScanResultDialog(
     onScanAgain: () -> Unit,
     onViewDetail: (Long) -> Unit,
     onRegister: () -> Unit,
+    onRegisterAsWish: () -> Unit,
+    onMarkOwned: () -> Unit,
 ) {
     when (state) {
         ScanUiState.Idle, is ScanUiState.ReadyToRegister -> Unit
@@ -92,6 +95,58 @@ fun ScanResultDialog(
             },
         )
 
+        is ScanUiState.InWishlist -> AlertDialog(
+            onDismissRequest = onDismiss,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Favorite,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(40.dp),
+                )
+            },
+            title = { Text(stringResource(R.string.scan_in_wishlist_title)) },
+            text = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(stringResource(R.string.scan_in_wishlist_text))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        com.tm428.oshibox.ui.components.ItemThumbnail(
+                            photo = state.item.thumbnail,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                        )
+                        Text(
+                            text = state.item.item.title,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onMarkOwned) {
+                    Text(stringResource(R.string.scan_mark_owned))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { onViewDetail(state.item.item.id) }) {
+                        Text(stringResource(R.string.scan_view_detail))
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.scan_close))
+                    }
+                }
+            },
+        )
+
         is ScanUiState.NotOwned -> AlertDialog(
             onDismissRequest = onDismiss,
             icon = {
@@ -114,8 +169,13 @@ fun ScanResultDialog(
                 }
             },
             confirmButton = {
-                TextButton(onClick = onRegister) {
-                    Text(stringResource(R.string.scan_register))
+                Row {
+                    TextButton(onClick = onRegisterAsWish) {
+                        Text(stringResource(R.string.scan_add_wish))
+                    }
+                    TextButton(onClick = onRegister) {
+                        Text(stringResource(R.string.scan_register))
+                    }
                 }
             },
             dismissButton = {

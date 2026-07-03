@@ -39,8 +39,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -61,6 +63,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tm428.oshibox.R
 import com.tm428.oshibox.data.db.entity.ItemWithDetails
 import com.tm428.oshibox.model.Category
+import com.tm428.oshibox.model.ItemStatus
 import com.tm428.oshibox.navigation.ItemEditRoute
 import com.tm428.oshibox.ui.components.EmptyState
 import com.tm428.oshibox.ui.components.ItemThumbnail
@@ -134,7 +137,7 @@ fun HomeScreen(
             viewModel.resetScan()
             if (metadata == null) {
                 snackbarHostState.showSnackbar(lookupFailedMessage)
-                onNavigateToEdit(ItemEditRoute(isbn = scanState.isbn))
+                onNavigateToEdit(ItemEditRoute(isbn = scanState.isbn, wish = scanState.asWish))
             } else {
                 onNavigateToEdit(
                     ItemEditRoute(
@@ -143,6 +146,7 @@ fun HomeScreen(
                         authors = metadata.authors.joinToString(";").takeIf { it.isNotEmpty() },
                         publisher = metadata.publisher,
                         coverUrl = metadata.coverUrl,
+                        wish = scanState.asWish,
                     )
                 )
             }
@@ -206,11 +210,24 @@ fun HomeScreen(
             }
         },
     ) { innerPadding ->
+        val statusFilter by viewModel.statusFilter.collectAsStateWithLifecycle()
         Column(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
+            PrimaryTabRow(selectedTabIndex = if (statusFilter == ItemStatus.OWNED) 0 else 1) {
+                Tab(
+                    selected = statusFilter == ItemStatus.OWNED,
+                    onClick = { viewModel.onStatusFilterChange(ItemStatus.OWNED) },
+                    text = { Text(stringResource(R.string.tab_owned)) },
+                )
+                Tab(
+                    selected = statusFilter == ItemStatus.WISH,
+                    onClick = { viewModel.onStatusFilterChange(ItemStatus.WISH) },
+                    text = { Text(stringResource(R.string.tab_wish)) },
+                )
+            }
             SearchBar(
                 value = searchInput,
                 onValueChange = viewModel::onSearchInputChange,
@@ -245,12 +262,20 @@ fun HomeScreen(
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             val isFiltered =
                                 searchInput.isNotEmpty() || categoryFilter != null || tagFilter != null
+                            val isWishTab = statusFilter == ItemStatus.WISH
                             EmptyState(
                                 message = stringResource(
-                                    if (isFiltered) R.string.home_no_results
-                                    else R.string.home_empty
+                                    when {
+                                        isFiltered -> R.string.home_no_results
+                                        isWishTab -> R.string.wish_empty
+                                        else -> R.string.home_empty
+                                    }
                                 ),
-                                hint = if (isFiltered) null else stringResource(R.string.home_empty_hint),
+                                hint = when {
+                                    isFiltered -> null
+                                    isWishTab -> stringResource(R.string.wish_empty_hint)
+                                    else -> stringResource(R.string.home_empty_hint)
+                                },
                             )
                         }
                     } else {
@@ -278,7 +303,9 @@ fun HomeScreen(
             viewModel.resetScan()
             onItemClick(itemId)
         },
-        onRegister = viewModel::registerScanned,
+        onRegister = { viewModel.registerScanned(asWish = false) },
+        onRegisterAsWish = { viewModel.registerScanned(asWish = true) },
+        onMarkOwned = viewModel::markScannedOwned,
     )
 
     if (showImportConfirm) {

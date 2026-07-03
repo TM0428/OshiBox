@@ -106,4 +106,17 @@
     <string name="transfer_import_confirm_text">選択したZIP内のアイテムが、現在のデータに追加されます（上書きはされません）。</string>
     <string name="transfer_import_confirm_ok">ファイルを選ぶ</string>
     <string name="transfer_import_confirm_cancel">キャンセル</string>
+
+    <!-- ウィッシュリスト -->
+    <string name="tab_owned">所持</string>
+    <string name="tab_wish">ウィッシュ</string>
+    <string name="wish_empty">ウィッシュリストは空です</string>
+    <string name="wish_empty_hint">気になるアイテムを登録しておくと、スキャンで「買うべき本」がすぐわかります</string>
+    <string name="edit_field_wish">ウィッシュリストに入れる（未購入）</string>
+    <string name="detail_badge_wish">ウィッシュ</string>
+    <string name="detail_mark_owned">購入した（所持に変更）</string>
+    <string name="scan_in_wishlist_title">ウィッシュリストにあります</string>
+    <string name="scan_in_wishlist_text">この本は「買いたい」に登録済みです！</string>
+    <string name="scan_mark_owned">所持に変更</string>
+    <string name="scan_add_wish">ウィッシュに追加</string>
 </resources>

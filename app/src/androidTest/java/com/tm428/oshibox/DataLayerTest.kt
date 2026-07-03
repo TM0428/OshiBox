@@ -9,6 +9,7 @@ import com.tm428.oshibox.data.photo.PhotoStore
 import com.tm428.oshibox.data.repository.ItemRepository
 import com.tm428.oshibox.model.Category
 import com.tm428.oshibox.model.ItemDraft
+import com.tm428.oshibox.model.ItemStatus
 import com.tm428.oshibox.model.PhotoRef
 import com.tm428.oshibox.model.TagType
 import kotlinx.coroutines.flow.first
@@ -106,31 +107,73 @@ class DataLayerTest {
         repo.saveItem(draft("無関係"))
 
         // タイトル部分一致
-        val byTitle = repo.observeItems("アクスタ", null, null).first()
+        val byTitle = repo.observeItems("アクスタ", null, null, ItemStatus.OWNED).first()
         assertEquals(listOf("推しのアクスタ"), byTitle.map { it.item.title })
 
         // タグ名部分一致
-        val byTag = repo.observeItems("すごい", null, null).first()
+        val byTag = repo.observeItems("すごい", null, null, ItemStatus.OWNED).first()
         assertEquals(listOf("何かの本"), byTag.map { it.item.title })
 
         // カテゴリフィルタ
-        val goods = repo.observeItems("", Category.GOODS, null).first()
+        val goods = repo.observeItems("", Category.GOODS, null, ItemStatus.OWNED).first()
         assertEquals(listOf("推しのアクスタ"), goods.map { it.item.title })
 
         // 全件
-        assertEquals(3, repo.observeItems("", null, null).first().size)
+        assertEquals(3, repo.observeItems("", null, null, ItemStatus.OWNED).first().size)
     }
 
     @Test
-    fun findOwnedByIsbn_normalizesAndFinds() = runTest {
+    fun findByIsbn_normalizesAndFinds() = runTest {
         repo.saveItem(draft("ISBN本", category = Category.BOOK, isbn = "978-4-06-519981-0"))
 
         // ハイフン除去された数字のみで保存されている
-        val found = repo.findOwnedByIsbn("9784065199810")
+        val found = repo.findByIsbn("9784065199810")
         assertNotNull(found)
         assertEquals("ISBN本", found!!.item.title)
 
-        assertNull(repo.findOwnedByIsbn("9999999999999"))
+        assertNull(repo.findByIsbn("9999999999999"))
+    }
+
+    @Test
+    fun wishlist_separatedFromOwned_andMarkOwnedMoves() = runTest {
+        repo.saveItem(draft("所持本"))
+        val wishId = repo.saveItem(
+            ItemDraft(
+                title = "欲しい本",
+                category = Category.BOOK,
+                isbn = "9784040727257",
+                status = ItemStatus.WISH,
+            )
+        )
+
+        // タブごとに分離されている
+        assertEquals(
+            listOf("所持本"),
+            repo.observeItems("", null, null, ItemStatus.OWNED).first().map { it.item.title },
+        )
+        assertEquals(
+            listOf("欲しい本"),
+            repo.observeItems("", null, null, ItemStatus.WISH).first().map { it.item.title },
+        )
+
+        // スキャン判定はウィッシュも見つける
+        val found = repo.findByIsbn("9784040727257")
+        assertEquals(ItemStatus.WISH, found!!.item.status)
+
+        // 所持に変更
+        repo.markOwned(wishId)
+        assertEquals(ItemStatus.OWNED, repo.getItem(wishId)!!.item.status)
+        assertTrue(repo.observeItems("", null, null, ItemStatus.WISH).first().isEmpty())
+    }
+
+    @Test
+    fun findByIsbn_prefersOwnedOverWish() = runTest {
+        repo.saveItem(
+            ItemDraft(title = "W", category = Category.BOOK, isbn = "9784040727257", status = ItemStatus.WISH)
+        )
+        repo.saveItem(draft("O", category = Category.BOOK, isbn = "9784040727257"))
+
+        assertEquals(ItemStatus.OWNED, repo.findByIsbn("9784040727257")!!.item.status)
     }
 
     @Test
@@ -148,6 +191,6 @@ class DataLayerTest {
         assertNull(repo.getItem(id))
         assertTrue(db.photoDao().getByItem(id).isEmpty())
         assertNull(db.tagDao().find("キャラC", TagType.OSHI))
-        assertTrue(repo.observeItems("", null, null).first().isEmpty())
+        assertTrue(repo.observeItems("", null, null, ItemStatus.OWNED).first().isEmpty())
     }
 }

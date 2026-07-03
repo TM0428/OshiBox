@@ -18,6 +18,7 @@ import com.tm428.oshibox.data.repository.ItemRepository
 import com.tm428.oshibox.di.appContainer
 import com.tm428.oshibox.model.Category
 import com.tm428.oshibox.model.ItemDraft
+import com.tm428.oshibox.model.ItemStatus
 import com.tm428.oshibox.model.PhotoRef
 import com.tm428.oshibox.model.TagType
 import com.tm428.oshibox.navigation.ItemEditRoute
@@ -87,6 +88,7 @@ class ItemEditViewModel(
             isbn = route.isbn,
             tags = if (circles.isEmpty()) emptyMap() else mapOf(TagType.CIRCLE to circles),
             memo = route.publisher?.let { "出版社: $it" },
+            status = if (route.wish) ItemStatus.WISH else ItemStatus.OWNED,
         )
     }
 

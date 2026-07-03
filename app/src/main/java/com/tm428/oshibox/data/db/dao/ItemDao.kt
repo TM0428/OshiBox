@@ -9,19 +9,20 @@ import com.tm428.oshibox.data.db.entity.ItemEntity
 import com.tm428.oshibox.data.db.entity.ItemTagCrossRef
 import com.tm428.oshibox.data.db.entity.ItemWithDetails
 import com.tm428.oshibox.model.Category
+import com.tm428.oshibox.model.ItemStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ItemDao {
 
     /**
-     * ホーム一覧のメインクエリ。
+     * ホーム一覧のメインクエリ（所持/ウィッシュタブ共通）。
      * 検索語はタイトルとタグ名の部分一致（日本語対応のためFTSではなくLIKE）。
      */
     @Transaction
     @Query(
         """
-        SELECT * FROM items WHERE status = 'OWNED'
+        SELECT * FROM items WHERE status = :status
           AND (:category IS NULL OR category = :category)
           AND (:tagId IS NULL OR id IN (SELECT itemId FROM item_tags WHERE tagId = :tagId))
           AND (:query = '' OR title LIKE '%' || :query || '%'
@@ -31,7 +32,12 @@ interface ItemDao {
         ORDER BY createdAt DESC
         """
     )
-    fun observeItems(query: String, category: Category?, tagId: Long?): Flow<List<ItemWithDetails>>
+    fun observeItems(
+        query: String,
+        category: Category?,
+        tagId: Long?,
+        status: ItemStatus,
+    ): Flow<List<ItemWithDetails>>
 
     @Transaction
     @Query("SELECT * FROM items WHERE id = :id")
@@ -41,10 +47,10 @@ interface ItemDao {
     @Query("SELECT * FROM items WHERE id = :id")
     suspend fun getItem(id: Long): ItemWithDetails?
 
-    /** スキャン時の所持判定ホットパス */
+    /** スキャン時の判定ホットパス。所持がウィッシュより優先（'OWNED' < 'WISH'） */
     @Transaction
-    @Query("SELECT * FROM items WHERE isbn = :isbn AND status = 'OWNED' ORDER BY createdAt LIMIT 1")
-    suspend fun findOwnedByIsbn(isbn: String): ItemWithDetails?
+    @Query("SELECT * FROM items WHERE isbn = :isbn ORDER BY status ASC, createdAt ASC LIMIT 1")
+    suspend fun findByIsbn(isbn: String): ItemWithDetails?
 
     /** エクスポート用: 全アイテム（WISH含む） */
     @Transaction

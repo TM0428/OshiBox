@@ -16,6 +16,7 @@ import com.tm428.oshibox.data.repository.BookLookupRepository
 import com.tm428.oshibox.data.repository.ItemRepository
 import com.tm428.oshibox.di.appContainer
 import com.tm428.oshibox.model.Category
+import com.tm428.oshibox.model.ItemStatus
 import com.tm428.oshibox.model.TagType
 import com.tm428.oshibox.ui.scan.ScanCoordinator
 import kotlinx.coroutines.launch
@@ -45,10 +46,16 @@ sealed interface ScanUiState {
     data object ScanFailed : ScanUiState
     data object Checking : ScanUiState
     data class Owned(val item: ItemWithDetails) : ScanUiState
+    /** ウィッシュリストに登録済み → 店頭で「買うべきやつ」とわかる */
+    data class InWishlist(val item: ItemWithDetails) : ScanUiState
     data class NotOwned(val isbn: String) : ScanUiState
     data class LookingUp(val isbn: String) : ScanUiState
     /** UIはこれを受け取ったら編集画面へ遷移して resetScan() を呼ぶ */
-    data class ReadyToRegister(val isbn: String, val metadata: BookMetadata?) : ScanUiState
+    data class ReadyToRegister(
+        val isbn: String,
+        val metadata: BookMetadata?,
+        val asWish: Boolean,
+    ) : ScanUiState
 }
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -78,22 +85,32 @@ class HomeViewModel(
             }
             scanState = ScanUiState.Checking
             // 所持判定は完全オフラインで動く（イベント会場対応）
-            val owned = repository.findOwnedByIsbn(isbn)
-            scanState = if (owned != null) {
-                ScanUiState.Owned(owned)
-            } else {
-                ScanUiState.NotOwned(isbn)
+            val found = repository.findByIsbn(isbn)
+            scanState = when {
+                found == null -> ScanUiState.NotOwned(isbn)
+                found.item.status == ItemStatus.OWNED -> ScanUiState.Owned(found)
+                else -> ScanUiState.InWishlist(found)
             }
         }
     }
 
-    /** 未所持 → 書誌情報を引いて登録画面へ */
-    fun registerScanned() {
+    /** 未所持 → 書誌情報を引いて登録画面へ（asWish=trueならウィッシュとして） */
+    fun registerScanned(asWish: Boolean = false) {
         val current = scanState as? ScanUiState.NotOwned ?: return
         viewModelScope.launch {
             scanState = ScanUiState.LookingUp(current.isbn)
             val metadata = bookLookupRepository.lookup(current.isbn)
-            scanState = ScanUiState.ReadyToRegister(current.isbn, metadata)
+            scanState = ScanUiState.ReadyToRegister(current.isbn, metadata, asWish)
+        }
+    }
+
+    /** スキャンで見つかったウィッシュアイテムを所持に変更 */
+    fun markScannedOwned() {
+        val current = scanState as? ScanUiState.InWishlist ?: return
+        viewModelScope.launch {
+            repository.markOwned(current.item.item.id)
+            val updated = repository.getItem(current.item.item.id)
+            scanState = updated?.let { ScanUiState.Owned(it) } ?: ScanUiState.Idle
         }
     }
 
@@ -116,6 +133,10 @@ class HomeViewModel(
     private val _tagFilter = MutableStateFlow<TagEntity?>(null)
     val tagFilter: StateFlow<TagEntity?> = _tagFilter.asStateFlow()
 
+    /** 所持/ウィッシュタブ */
+    private val _statusFilter = MutableStateFlow(ItemStatus.OWNED)
+    val statusFilter: StateFlow<ItemStatus> = _statusFilter.asStateFlow()
+
     private val debouncedQuery = _searchInput
         .debounce(300)
         .distinctUntilChanged()
@@ -124,12 +145,25 @@ class HomeViewModel(
         debouncedQuery,
         _categoryFilter,
         _tagFilter,
-    ) { query, category, tag -> Triple(query, category, tag) }
-        .flatMapLatest { (query, category, tag) ->
-            repository.observeItems(query, category, tag?.id)
+        _statusFilter,
+    ) { query, category, tag, status -> Filters(query, category, tag?.id, status) }
+        .flatMapLatest { filters ->
+            repository.observeItems(
+                filters.query,
+                filters.category,
+                filters.tagId,
+                filters.status,
+            )
         }
         .map<List<ItemWithDetails>, HomeUiState> { HomeUiState.Content(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
+
+    private data class Filters(
+        val query: String,
+        val category: Category?,
+        val tagId: Long?,
+        val status: ItemStatus,
+    )
 
     /** フィルタシート用: 種別ごとの使用中タグ一覧 */
     val tagsByType: StateFlow<Map<TagType, List<TagWithUsage>>> = combine(
@@ -149,6 +183,10 @@ class HomeViewModel(
 
     fun onTagFilterChange(tag: TagEntity?) {
         _tagFilter.value = tag
+    }
+
+    fun onStatusFilterChange(status: ItemStatus) {
+        _statusFilter.value = status
     }
 
     companion object {
