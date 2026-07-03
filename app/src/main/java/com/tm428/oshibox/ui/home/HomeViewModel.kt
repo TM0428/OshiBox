@@ -189,6 +189,13 @@ class HomeViewModel(
         _statusFilter.value = status
     }
 
+    /** 詳細画面のタグタップから: 他の絞り込みをクリアしてこのタグだけで表示 */
+    fun applyTagFilter(tag: TagEntity) {
+        _searchInput.value = ""
+        _categoryFilter.value = null
+        _tagFilter.value = tag
+    }
+
     companion object {
         val Factory = viewModelFactory {
             initializer {

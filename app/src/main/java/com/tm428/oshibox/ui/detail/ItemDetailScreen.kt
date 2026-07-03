@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tm428.oshibox.R
 import com.tm428.oshibox.data.db.entity.ItemWithDetails
+import com.tm428.oshibox.data.db.entity.TagEntity
 import com.tm428.oshibox.model.ItemStatus
 import com.tm428.oshibox.model.TagType
 import com.tm428.oshibox.ui.components.EmptyState
@@ -66,6 +67,7 @@ private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy
 fun ItemDetailScreen(
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
+    onTagClick: (TagEntity) -> Unit,
     viewModel: ItemDetailViewModel = viewModel(factory = ItemDetailViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -130,6 +132,7 @@ fun ItemDetailScreen(
                 DetailContent(
                     item = state.item,
                     onMarkOwned = viewModel::markOwned,
+                    onTagClick = onTagClick,
                     modifier = Modifier
                         .padding(innerPadding)
                         .fillMaxSize()
@@ -171,6 +174,7 @@ fun ItemDetailScreen(
 private fun DetailContent(
     item: ItemWithDetails,
     onMarkOwned: () -> Unit,
+    onTagClick: (TagEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -233,7 +237,11 @@ private fun DetailContent(
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         tags.forEach { tag ->
-                            AssistChip(onClick = {}, label = { Text(tag.name) })
+                            // タップでホームに戻り、このタグで絞り込む
+                            AssistChip(
+                                onClick = { onTagClick(tag) },
+                                label = { Text(tag.name) },
+                            )
                         }
                     }
                 }
