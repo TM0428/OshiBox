@@ -1,5 +1,7 @@
 package com.tm428.oshibox.ui.home
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,9 +22,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -36,6 +42,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +64,10 @@ import com.tm428.oshibox.model.Category
 import com.tm428.oshibox.navigation.ItemEditRoute
 import com.tm428.oshibox.ui.components.EmptyState
 import com.tm428.oshibox.ui.components.ItemThumbnail
+import com.tm428.oshibox.ui.transfer.TransferState
+import com.tm428.oshibox.ui.transfer.TransferViewModel
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +76,7 @@ fun HomeScreen(
     onAddClick: () -> Unit,
     onNavigateToEdit: (ItemEditRoute) -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
+    transferViewModel: TransferViewModel = viewModel(factory = TransferViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchInput by viewModel.searchInput.collectAsStateWithLifecycle()
@@ -73,6 +86,46 @@ fun HomeScreen(
     var showFilterSheet by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val lookupFailedMessage = stringResource(R.string.scan_lookup_failed)
+    val context = LocalContext.current
+
+    // ---- エクスポート / インポート ----
+    var showMenu by remember { mutableStateOf(false) }
+    var showImportConfirm by remember { mutableStateOf(false) }
+    val csvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri -> uri?.let(transferViewModel::exportCsv) }
+    val zipLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri -> uri?.let(transferViewModel::exportZip) }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let(transferViewModel::importZip) }
+
+    val transferState = transferViewModel.state
+    LaunchedEffect(transferState) {
+        val message = when (transferState) {
+            is TransferState.Done -> when (transferState.kind) {
+                TransferState.Kind.CSV ->
+                    context.getString(R.string.transfer_done_csv, transferState.count)
+                TransferState.Kind.ZIP_EXPORT ->
+                    context.getString(R.string.transfer_done_zip_export, transferState.count)
+                TransferState.Kind.ZIP_IMPORT ->
+                    context.getString(R.string.transfer_done_zip_import, transferState.count)
+            }
+            is TransferState.Failed -> context.getString(
+                if (transferState.kind == TransferState.Kind.ZIP_IMPORT) {
+                    R.string.transfer_failed_import
+                } else {
+                    R.string.transfer_failed_export
+                }
+            )
+            else -> null
+        }
+        if (message != null) {
+            transferViewModel.reset()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 
     val scanState = viewModel.scanState
     LaunchedEffect(scanState) {
@@ -106,6 +159,39 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Default.QrCodeScanner,
                             contentDescription = stringResource(R.string.home_scan),
+                        )
+                    }
+                    IconButton(onClick = { showMenu = true }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.menu_more),
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false },
+                    ) {
+                        val today = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.transfer_export_csv)) },
+                            onClick = {
+                                showMenu = false
+                                csvLauncher.launch("oshibox_$today.csv")
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.transfer_export_zip)) },
+                            onClick = {
+                                showMenu = false
+                                zipLauncher.launch("oshibox_backup_$today.zip")
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.transfer_import_zip)) },
+                            onClick = {
+                                showMenu = false
+                                showImportConfirm = true
+                            },
                         )
                     }
                 },
@@ -194,6 +280,53 @@ fun HomeScreen(
         },
         onRegister = viewModel::registerScanned,
     )
+
+    if (showImportConfirm) {
+        AlertDialog(
+            onDismissRequest = { showImportConfirm = false },
+            title = { Text(stringResource(R.string.transfer_import_confirm_title)) },
+            text = { Text(stringResource(R.string.transfer_import_confirm_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showImportConfirm = false
+                        importLauncher.launch(arrayOf("application/zip"))
+                    }
+                ) {
+                    Text(stringResource(R.string.transfer_import_confirm_ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportConfirm = false }) {
+                    Text(stringResource(R.string.transfer_import_confirm_cancel))
+                }
+            },
+        )
+    }
+
+    if (transferState == TransferState.Exporting || transferState == TransferState.Importing) {
+        AlertDialog(
+            onDismissRequest = {},
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    CircularProgressIndicator()
+                    Text(
+                        stringResource(
+                            if (transferState == TransferState.Importing) {
+                                R.string.transfer_importing
+                            } else {
+                                R.string.transfer_exporting
+                            }
+                        )
+                    )
+                }
+            },
+            confirmButton = {},
+        )
+    }
 }
 
 @Composable

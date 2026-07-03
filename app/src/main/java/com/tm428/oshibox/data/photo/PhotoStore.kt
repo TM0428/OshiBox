@@ -57,6 +57,14 @@ class PhotoStore(context: Context) {
 
     fun fileFor(fileName: String): File = File(dir, fileName)
 
+    /** バックアップ復元用: 既存JPEGを再圧縮せずそのまま取り込む */
+    suspend fun adopt(source: File): String = withContext(Dispatchers.IO) {
+        dir.mkdirs()
+        val fileName = "${UUID.randomUUID()}.jpg"
+        source.copyTo(File(dir, fileName))
+        fileName
+    }
+
     suspend fun delete(fileName: String) {
         withContext(Dispatchers.IO) {
             File(dir, fileName).delete()

@@ -89,4 +89,21 @@
     <!-- 書影 -->
     <string name="edit_download_cover">表紙画像を取得</string>
     <string name="edit_download_cover_failed">表紙画像を取得できませんでした</string>
+
+    <!-- エクスポート / インポート -->
+    <string name="menu_more">その他</string>
+    <string name="transfer_export_csv">CSVエクスポート</string>
+    <string name="transfer_export_zip">バックアップを保存（ZIP）</string>
+    <string name="transfer_import_zip">バックアップから復元</string>
+    <string name="transfer_exporting">エクスポート中…</string>
+    <string name="transfer_importing">復元中…</string>
+    <string name="transfer_done_csv">%1$d件をCSVに書き出しました</string>
+    <string name="transfer_done_zip_export">%1$d件をバックアップしました</string>
+    <string name="transfer_done_zip_import">%1$d件を復元しました</string>
+    <string name="transfer_failed_export">エクスポートに失敗しました</string>
+    <string name="transfer_failed_import">復元に失敗しました。ファイルが壊れているか形式が違います</string>
+    <string name="transfer_import_confirm_title">バックアップから復元しますか？</string>
+    <string name="transfer_import_confirm_text">選択したZIP内のアイテムが、現在のデータに追加されます（上書きはされません）。</string>
+    <string name="transfer_import_confirm_ok">ファイルを選ぶ</string>
+    <string name="transfer_import_confirm_cancel">キャンセル</string>
 </resources>

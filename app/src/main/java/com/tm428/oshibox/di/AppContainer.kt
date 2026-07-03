@@ -8,6 +8,7 @@ import com.tm428.oshibox.data.remote.GoogleBooksApi
 import com.tm428.oshibox.data.remote.OpenBdApi
 import com.tm428.oshibox.data.repository.BookLookupRepository
 import com.tm428.oshibox.data.repository.ItemRepository
+import com.tm428.oshibox.data.transfer.TransferRepository
 import com.tm428.oshibox.ui.scan.ScanCoordinator
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
@@ -56,4 +57,8 @@ class AppContainer(context: Context) {
     }
 
     val scanCoordinator: ScanCoordinator by lazy { ScanCoordinator(appContext) }
+
+    val transferRepository: TransferRepository by lazy {
+        TransferRepository(appContext, database, photoStore, json)
+    }
 }

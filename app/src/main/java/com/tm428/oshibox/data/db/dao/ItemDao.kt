@@ -46,6 +46,11 @@ interface ItemDao {
     @Query("SELECT * FROM items WHERE isbn = :isbn AND status = 'OWNED' ORDER BY createdAt LIMIT 1")
     suspend fun findOwnedByIsbn(isbn: String): ItemWithDetails?
 
+    /** エクスポート用: 全アイテム（WISH含む） */
+    @Transaction
+    @Query("SELECT * FROM items ORDER BY id")
+    suspend fun getAllWithDetails(): List<ItemWithDetails>
+
     @Insert
     suspend fun insert(item: ItemEntity): Long
 
