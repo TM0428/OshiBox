@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -50,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -104,6 +106,14 @@ fun ItemEditScreen(
         if (viewModel.coverDownloadFailed) {
             snackbarHostState.showSnackbar(coverFailedMessage)
             viewModel.clearCoverError()
+        }
+    }
+
+    val isbnLookupFailedMessage = stringResource(R.string.scan_lookup_failed)
+    LaunchedEffect(viewModel.isbnAutoFillFailed) {
+        if (viewModel.isbnAutoFillFailed) {
+            snackbarHostState.showSnackbar(isbnLookupFailedMessage)
+            viewModel.clearIsbnAutoFillError()
         }
     }
 
@@ -245,6 +255,7 @@ fun ItemEditScreen(
             }
 
             if (draft.category == Category.BOOK) {
+                var isbnFieldFocused by remember { mutableStateOf(false) }
                 OutlinedTextField(
                     value = draft.isbn.orEmpty(),
                     onValueChange = { value ->
@@ -253,7 +264,15 @@ fun ItemEditScreen(
                     label = { Text(stringResource(R.string.edit_field_isbn)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focusState ->
+                            // 手入力ISBNを確定した（フォーカスが外れた）タイミングで補完を提案する
+                            if (isbnFieldFocused && !focusState.isFocused) {
+                                viewModel.onIsbnFieldCommitted()
+                            }
+                            isbnFieldFocused = focusState.isFocused
+                        },
                 )
             }
 
@@ -354,6 +373,44 @@ fun ItemEditScreen(
         ) {
             DatePicker(state = datePickerState)
         }
+    }
+
+    val isbnAutoFillPrompt = viewModel.isbnAutoFillPrompt
+    if (isbnAutoFillPrompt != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissIsbnAutoFill,
+            title = { Text(stringResource(R.string.edit_isbn_autofill_title)) },
+            text = { Text(stringResource(R.string.edit_isbn_autofill_text)) },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmIsbnAutoFill) {
+                    Text(stringResource(R.string.edit_isbn_autofill_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissIsbnAutoFill) {
+                    Text(stringResource(R.string.edit_isbn_autofill_cancel))
+                }
+            },
+        )
+    }
+
+    if (viewModel.isbnAutoFillLoading) {
+        AlertDialog(
+            onDismissRequest = {},
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                    Text(
+                        text = stringResource(R.string.scan_looking_up),
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            },
+            confirmButton = {},
+        )
     }
 }
 

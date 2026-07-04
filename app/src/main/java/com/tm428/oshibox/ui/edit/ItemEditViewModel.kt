@@ -13,6 +13,7 @@ import androidx.navigation.toRoute
 import com.tm428.oshibox.data.db.dao.TagDao
 import com.tm428.oshibox.data.db.entity.ItemWithDetails
 import com.tm428.oshibox.data.photo.PhotoStore
+import com.tm428.oshibox.data.remote.BookMetadata
 import com.tm428.oshibox.data.repository.BookLookupRepository
 import com.tm428.oshibox.data.repository.ItemRepository
 import com.tm428.oshibox.di.appContainer
@@ -58,6 +59,20 @@ class ItemEditViewModel(
     /** 書影DLに失敗した回。スナックバー表示用（表示後 clearCoverError を呼ぶ） */
     var coverDownloadFailed by mutableStateOf(false)
         private set
+
+    /** 手入力ISBNが確定した直後、確認ダイアログに出すISBN。非nullならダイアログ表示中 */
+    var isbnAutoFillPrompt by mutableStateOf<String?>(null)
+        private set
+
+    var isbnAutoFillLoading by mutableStateOf(false)
+        private set
+
+    /** 自動補完に失敗した回。スナックバー表示用（表示後 clearIsbnAutoFillError を呼ぶ） */
+    var isbnAutoFillFailed by mutableStateOf(false)
+        private set
+
+    /** 一度確認・スキップしたISBNは同じ値のままフォーカスが移動しても再度聞かない */
+    private var isbnAutoFillAskedFor: String? = null
 
     val isNewItem: Boolean = route.itemId <= 0
 
@@ -151,6 +166,67 @@ class ItemEditViewModel(
 
     fun clearCoverError() {
         coverDownloadFailed = false
+    }
+
+    /** ISBN欄からフォーカスが外れた時などに呼ぶ。有効なISBN-13なら確認ダイアログを出す */
+    fun onIsbnFieldCommitted() {
+        val digits = draft.isbn.orEmpty().filter(Char::isDigit)
+        if (digits.length != 13 || !(digits.startsWith("978") || digits.startsWith("979"))) return
+        if (digits == isbnAutoFillAskedFor) return
+        isbnAutoFillPrompt = digits
+    }
+
+    /** 確認ダイアログで「補完する」を選んだ */
+    fun confirmIsbnAutoFill() {
+        val isbn = isbnAutoFillPrompt ?: return
+        isbnAutoFillPrompt = null
+        isbnAutoFillAskedFor = isbn
+        isbnAutoFillLoading = true
+        viewModelScope.launch {
+            try {
+                val metadata = bookLookupRepository.lookup(isbn)
+                if (metadata == null) {
+                    isbnAutoFillFailed = true
+                } else {
+                    applyMetadata(metadata)
+                }
+            } finally {
+                isbnAutoFillLoading = false
+            }
+        }
+    }
+
+    /** 確認ダイアログで「しない」を選んだ／ダイアログ外をタップした */
+    fun dismissIsbnAutoFill() {
+        isbnAutoFillPrompt?.let { isbnAutoFillAskedFor = it }
+        isbnAutoFillPrompt = null
+    }
+
+    fun clearIsbnAutoFillError() {
+        isbnAutoFillFailed = false
+    }
+
+    /** 既に入力済みの項目は上書きしない。空欄のみ埋める */
+    private fun applyMetadata(metadata: BookMetadata) {
+        val newAuthors = metadata.authors
+            .filter { it !in draft.tags[TagType.CIRCLE].orEmpty() }
+        draft = draft.copy(
+            title = draft.title.ifBlank { metadata.title },
+            tags = if (newAuthors.isEmpty()) draft.tags else draft.tags +
+                (TagType.CIRCLE to draft.tags[TagType.CIRCLE].orEmpty() + newAuthors),
+            memo = draft.memo.takeUnless { it.isNullOrBlank() }
+                ?: metadata.publisher?.let { "出版社: $it" },
+        )
+        val coverUrl = metadata.coverUrl
+        if (coverUrl != null && draft.photos.isEmpty()) {
+            viewModelScope.launch {
+                val bytes = bookLookupRepository.downloadCover(coverUrl)
+                if (bytes != null) {
+                    val fileName = photoStore.importBytes(bytes)
+                    draft = draft.copy(photos = draft.photos + PhotoRef.Existing(fileName))
+                }
+            }
+        }
     }
 
     fun save() {

@@ -56,6 +56,10 @@
     <string name="edit_date_clear">クリア</string>
     <string name="edit_date_ok">OK</string>
     <string name="edit_date_cancel">キャンセル</string>
+    <string name="edit_isbn_autofill_title">ISBNから自動補完しますか？</string>
+    <string name="edit_isbn_autofill_text">タイトル・著者・出版社・表紙画像を自動で入力します</string>
+    <string name="edit_isbn_autofill_confirm">補完する</string>
+    <string name="edit_isbn_autofill_cancel">しない</string>
 
     <!-- 詳細 -->
     <string name="detail_edit">編集</string>
